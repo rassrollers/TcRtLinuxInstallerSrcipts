@@ -1,0 +1,34 @@
+#!/bin/sh
+
+set -e
+set -u
+
+# INTERNAL SCRIPT VALUES AND STATE: do not normally edit.
+# There are no user-configurable values. The installer supplies the root path.
+readonly rootfs="${1}"
+readonly script_path="$(cd "$(dirname "$0")" && pwd)"
+readonly package_source="${script_path}/../packages"
+readonly package_dest="${rootfs}/var/cache/rtlinux-packages"
+count=0
+
+# Copies the packages from the USB stick to the new system.
+# They are installed on first boot by runonce.d/800-install-packages.sh.
+# /tmp cannot be used, because it is emptied on boot.
+
+echo "[200-copy-packages] INFO: Copy packages to /var/cache/rtlinux-packages"
+
+if [ ! -d "${package_source}" ]; then
+    echo "[200-copy-packages] INFO: No packages directory on the USB stick, nothing to copy"
+    exit 0
+fi
+
+mkdir -p "${package_dest}"
+for file in "${package_source}"/*.deb; do
+    # If glob didn't match, skip
+    [ -e "${file}" ] || continue
+    echo "[200-copy-packages] INFO: Copying $(basename "${file}")"
+    cp "${file}" "${package_dest}/"
+    count=$((count + 1))
+done
+
+echo "[200-copy-packages] INFO: Copied ${count} package(s)"

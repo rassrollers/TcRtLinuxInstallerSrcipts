@@ -1,0 +1,42 @@
+#!/bin/sh
+
+set -e
+set -u
+
+# USER CONFIGURATION: available layouts are listed in
+# /usr/share/X11/xkb/rules/base.lst.
+keymap="us"
+keyboard_model="pc105"
+keyboard_variant=""
+keyboard_options=""
+
+# INTERNAL CONSTANT: do not normally edit this.
+readonly keyboard_file="/etc/default/keyboard"
+
+# Set the keyboard layout in /etc/default/keyboard
+
+echo "[180-keyboard-layout] INFO: Setting keyboard layout to: ${keymap}"
+
+if [ ! -f "${keyboard_file}" ]; then
+    echo "[180-keyboard-layout] WARNING: ${keyboard_file} not found, creating it" >&2
+    cat <<EOF > "${keyboard_file}"
+XKBMODEL="${keyboard_model}"
+XKBLAYOUT="${keymap}"
+XKBVARIANT="${keyboard_variant}"
+XKBOPTIONS="${keyboard_options}"
+EOF
+elif grep -q '^XKBLAYOUT=' "${keyboard_file}"; then
+    sed -i "s|^XKBLAYOUT=.*|XKBLAYOUT=\"${keymap}\"|" "${keyboard_file}"
+else
+    echo "XKBLAYOUT=\"${keymap}\"" >> "${keyboard_file}"
+fi
+
+# Rebuild the cached console keymap, so the layout is already used on first boot.
+# Without it the cache is rebuilt by console-setup during boot.
+if command -v setupcon > /dev/null 2>&1; then
+    if ! setupcon --save-only; then
+        echo "[180-keyboard-layout] WARNING: setupcon failed, the keymap cache is rebuilt on first boot" >&2
+    fi
+fi
+
+echo "[180-keyboard-layout] INFO: Keyboard layout updated"

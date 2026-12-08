@@ -1,0 +1,34 @@
+#!/bin/sh
+
+set -e
+set -u
+
+# INTERNAL SCRIPT VALUES AND STATE: do not normally edit.
+# There are no user-configurable values. The installer supplies the root path.
+readonly rootfs="${1}"
+readonly script_path="$(cd "$(dirname "$0")" && pwd)"
+readonly nginx_source="${script_path}/../nginx"
+readonly nginx_dest="${rootfs}/var/cache/rtlinux-nginx"
+count=0
+
+# Copies the specific Nginx location files from the USB stick to the new system.
+# They are added to Nginx on first boot by runonce.d/840-nginx-locations.sh.
+# /tmp cannot be used, because it is emptied on boot.
+
+echo "[240-copy-nginx] INFO: Copy Nginx location files to /var/cache/rtlinux-nginx"
+
+if [ ! -d "${nginx_source}" ]; then
+    echo "[240-copy-nginx] INFO: No nginx directory on the USB stick, nothing to copy"
+    exit 0
+fi
+
+for file in "${nginx_source}"/*.conf; do
+    # If glob didn't match, skip
+    [ -e "${file}" ] || continue
+    echo "[240-copy-nginx] INFO: Copying $(basename "${file}")"
+    mkdir -p "${nginx_dest}"
+    cp "${file}" "${nginx_dest}/"
+    count=$((count + 1))
+done
+
+echo "[240-copy-nginx] INFO: Copied ${count} Nginx location file(s)"

@@ -1,0 +1,26 @@
+#!/bin/sh
+
+set -e
+set -u
+
+# USER CONFIGURATION: change this version and the login text below as needed.
+ipc_version="1.0.0"
+
+# INTERNAL CONSTANT: do not normally edit this.
+readonly motd_file="/etc/motd"
+
+# Create login message. /etc/motd is shown after login on the console and over SSH.
+# It replaces the default text from Debian.
+# You can create your own text logo here: https://patorjk.com/software/taag/
+echo "[170-login-template] INFO: Setting up /etc/motd"
+cat <<EOF > "${motd_file}"
+M   M Y   Y       RRRR  TTTTT       L     III N   N U   U X   X       PPPP  L      CCC  
+MM MM  Y Y        R   R   T         L      I  NN  N U   U  X X        P   P L     C   C 
+M M M   Y         RRRR    T         L      I  N N N U   U   X         PPPP  L     C     
+M   M   Y         R  R    T         L      I  N  NN U   U  X X        P     L     C   C 
+M   M   Y         R   R   T         LLLLL III N   N  UUU  X   X       P     LLLLL  CCC  
+
+IPC firmware version ${ipc_version}
+
+EOF
+chmod 644 "${motd_file}"

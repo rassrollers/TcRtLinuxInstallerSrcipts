@@ -1,0 +1,66 @@
+#!/bin/sh
+
+set -e
+set -u
+
+# USER CONFIGURATION: change these values for the target system.
+# Boolean values must be "true" or "false".
+enable_firewall="true"
+secure_ads_only="true"
+# Additional nftables rules inserted into the input chain, for example:
+# firewall_rules="    tcp dport 4840 accept"
+firewall_rules=""
+
+# INTERNAL CONSTANTS: do not normally edit these.
+readonly rules_dir="/etc/nftables.conf.d"
+readonly rules_file="${rules_dir}/100-installer.conf"
+readonly nftables_main_file="/etc/nftables-bhf.conf"
+
+# The firewall of Beckhoff RT Linux is nftables. It loads /etc/nftables-bhf.conf
+# and all files in /etc/nftables.conf.d/. By default all incoming connections are
+# dropped, except SSH (22), ICMP, HTTPS (443), secure ADS (8016) and mDNS.
+
+# The directory is created by the Beckhoff package bhf-meta-default. If it is
+# missing, the firewall is set up in another way and the rules would not be loaded.
+if [ ! -d "${rules_dir}" ]; then
+    echo "[150-firewall-setup] ERROR: Directory ${rules_dir} does not exist" >&2
+    exit 1
+fi
+
+# Enable or disable the firewall
+if [ "${enable_firewall}" = "true" ]; then
+    echo "[150-firewall-setup] INFO: Enabling firewall"
+    systemctl enable nftables
+else
+    echo "[150-firewall-setup] INFO: Disabling firewall"
+    systemctl disable nftables
+fi
+
+# Add ports to firewall
+echo "[150-firewall-setup] INFO: Setting up ${rules_file}"
+{
+    echo "table inet filter {"
+    echo "  chain input {"
+    if [ "${secure_ads_only}" = "false" ]; then
+        echo "[150-firewall-setup] INFO: Adding unencrypted ADS communication port to firewall rules" >&2
+        echo "    # Allow unencrypted ADS communication"
+        echo "    tcp dport 48898 accept"
+    fi
+    cat <<EOF
+${firewall_rules}
+EOF
+    echo "  }"
+    echo "}"
+} > "${rules_file}"
+chmod 644 "${rules_file}"
+
+# Check the complete rule set. If it has an error, nftables loads no rules at all
+# on boot and every port is open.
+if nft -c -f "${nftables_main_file}"; then
+    echo "[150-firewall-setup] INFO: Firewall rules are valid"
+else
+    echo "[150-firewall-setup] WARNING: Check of the firewall rules failed, see the message from nft above." >&2
+    echo "[150-firewall-setup] WARNING: Verify on the IPC with: sudo nft -c -f ${nftables_main_file}" >&2
+fi
+
+echo "[150-firewall-setup] INFO: Firewall configuration complete"

@@ -1,0 +1,37 @@
+#!/bin/sh
+
+set -e
+set -u
+
+# USER CONFIGURATION: change these values for the target system.
+# Set configure_static_ip to "true" to replace DHCP with a static address.
+network_interface="enp2s0"
+configure_static_ip="true"
+ip_address="192.168.1.10"
+prefix_length="24"
+
+# INTERNAL CONSTANTS: do not normally edit these.
+readonly network_dir="/etc/systemd/network"
+readonly network_file="${network_dir}/10-${network_interface}-static.network"
+
+# Static IP address for the selected interface with systemd-networkd.
+# All other Ethernet interfaces keep the default DHCP configuration from
+# /usr/lib/systemd/network/20-wired.network. The file below wins for that interface,
+# because systemd-networkd uses the first matching file in name order.
+
+if [ "${configure_static_ip}" = "true" ]; then
+    echo "[140-network-setup] INFO: Configuring ${network_interface} with static IP ${ip_address}/${prefix_length}"
+    mkdir -p "${network_dir}"
+    cat <<EOF > "${network_file}"
+[Match]
+Name=${network_interface}
+
+[Network]
+Address=${ip_address}/${prefix_length}
+EOF
+    chmod 644 "${network_file}"
+else
+    echo "[140-network-setup] INFO: configure_static_ip is not true, ${network_interface} keeps the default DHCP configuration"
+fi
+
+echo "[140-network-setup] INFO: Network configuration complete"

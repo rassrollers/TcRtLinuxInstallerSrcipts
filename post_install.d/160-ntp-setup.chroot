@@ -1,0 +1,31 @@
+#!/bin/sh
+
+set -e
+set -u
+
+# USER CONFIGURATION: several servers can be separated by a space.
+ntp_server="ntp.beckhoff-cloud.com"
+
+# INTERNAL CONSTANTS: do not normally edit these.
+readonly ntp_dir="/etc/systemd/timesyncd.conf.d"
+readonly ntp_file="${ntp_dir}/10-installer.conf"
+
+# The time is synchronized by systemd-timesyncd. The NTP server is set in a
+# drop-in file, so /etc/systemd/timesyncd.conf stays as delivered.
+# The Beckhoff pool ntp.beckhoff-cloud.com stays as fallback, it is set in
+# /usr/lib/systemd/timesyncd.conf.d/50-beckhoff.conf
+
+if [ -z "${ntp_server}" ]; then
+    echo "[160-ntp-setup] INFO: NTP_SERVER is empty, keeping the default NTP configuration"
+    exit 0
+fi
+
+echo "[160-ntp-setup] INFO: Configuring NTP server: ${ntp_server}"
+mkdir -p "${ntp_dir}"
+cat <<EOF > "${ntp_file}"
+[Time]
+NTP=${ntp_server}
+EOF
+chmod 644 "${ntp_file}"
+
+echo "[160-ntp-setup] INFO: NTP configuration updated"
