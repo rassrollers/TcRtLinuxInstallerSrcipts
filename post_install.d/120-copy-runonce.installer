@@ -1,0 +1,34 @@
+#!/bin/sh
+
+set -e
+set -u
+
+# INTERNAL SCRIPT VALUES: do not normally edit. There are no user-configurable values.
+# The first argument is the root of the new system.
+readonly rootfs="${1}"
+readonly script_path="$(cd "$(dirname "$0")" && pwd)"
+readonly runonce_source="${script_path}/../runonce.d"
+readonly runonce_dest="${rootfs}/var/runonce"
+
+# Copies the runonce scripts from the USB stick to /var/runonce on the new system.
+# The runonce service of Beckhoff RT Linux runs every executable file in
+# /var/runonce once on boot, in the order of the file names, and removes it.
+
+echo "[120-copy-runonce] INFO: Copy runonce scripts to /var/runonce"
+
+if [ ! -d "${runonce_source}" ]; then
+    echo "[120-copy-runonce] INFO: No runonce.d directory on the USB stick, nothing to copy"
+    exit 0
+fi
+
+mkdir -p "${runonce_dest}"
+for file in "${runonce_source}"/*.sh; do
+    # If glob didn't match, skip
+    [ -e "${file}" ] || continue
+    echo "[120-copy-runonce] INFO: Copying $(basename "${file}")"
+    cp "${file}" "${runonce_dest}/"
+    # The FAT file system of the USB stick has no executable flag and runonce skips files without it
+    chmod 755 "${runonce_dest}/$(basename "${file}")"
+done
+
+echo "[120-copy-runonce] INFO: Runonce script setup complete"
